@@ -1,0 +1,85 @@
+Ech0 面板服部署包（雨云游戏云 · 无公网 IP / 无 SSH 场景）
+============================================================
+
+包里有什么
+----------
+  ech0-bin          Ech0 主程序（官方 v6.0.0 linux amd64 版，未做任何改动）
+  cloudflared       Cloudflare Tunnel 客户端（走 NAT 端口映射的话用不到，可以删）
+  ech0-amd64        启动脚本（环境变量、隧道常驻都在这里，别用记事本改它）
+  tunnel-token.txt  空文件，要走 Cloudflare Tunnel 才往里面粘 token
+  使用说明.txt      就是你正在看的这个
+
+包里没有任何他人的账号、密钥、数据库、日志和图片。
+第一次启动就是一个全新站点，第一个注册的账号自动成为管理员。
+
+怎么用（5 分钟，先不通外网也能测）
+----------------------------------
+1. 面板文件管理里，在实例根目录新建文件夹 ech0
+2. 把上面 4 个文件全部传进 ech0/
+   （大文件建议用 SFTP，WinSCP / FinalShell 都行，断了能续）
+3. 面板 → 实例设置 → 启动命令，整行替换成下面这一句：
+
+   sh -c 'cd ech0 && chmod +x ech0-amd64 && exec ./ech0-amd64 serve'
+
+4. 启动实例。控制台出现 Port: 8080 就是起来了
+5. 让外网能访问，二选一（见下面两节）
+6. 浏览器打开站点，注册第一个账号（自动成为 Owner）
+
+路线 A：NAT 端口映射（最简单，不需要域名）
+----------------------------------------
+  网络与 NAT 端口映射 → 添加规则：协议 TCP，内部端口 8080，
+  外部端口填 10000 以上的空闲端口，访问 http://共享IP:外部端口
+  注意：NAT 会话表空闲会被回收，发帖（POST）偶尔失败，刷新又能用
+
+路线 B：Cloudflare Tunnel（推荐，不开任何入站端口，自带 HTTPS）
+--------------------------------------------------------------
+  B1. 域名先托管到 Cloudflare（改 NS，等生效），免费版够用
+  B2. dash.cloudflare.com → 左侧 Zero Trust（第一次用会让你起个团队名，免费的）
+  B3. Networks → Tunnels → Create a tunnel → 选 Cloudflared → 名字填 ech0 → Save
+  B4. 下一页「Install and run a connector」里，**选 Docker 那个标签**
+      （只有这里会直接把 token 显示成一长串，Windows/macOS 那两页给的是安装包）
+  B5. 复制那串以 eyJ 开头的 token。它是一整行、几十上百个字符，中间没有空格和回车
+  B6. 回到 SFTP，打开 ech0/tunnel-token.txt，把 token 粘进去，保存
+      （粘完是单行、结尾一个换行，正好；不要带引号、不要带空格）
+      ⚠ 不要往 ech0-amd64 里粘，脚本不用动
+  B7. 同一个隧道页面往下滚：Public Hostname → Add a public hostname
+      Subdomain 填 ech0，Domain 选你的域名
+      Service 选 HTTP，URL 填 localhost:8080 → Save
+      Cloudflare 会自动建一条 CNAME ech0 → <tunnel-id>.cfargotunnel.com，橙色云朵别关
+  B8. Cloudflare → SSL/TLS → Overview → 选「灵活」（源站是纯 HTTP，选「完全」会 525）
+  B9. 回面板重启实例
+  B10. 验证：SFTP 打开 ech0/tunnel.log，出现 Registered tunnel connection 就成了
+       浏览器开 https://ech0.你的域名，直接进建号页面
+
+  换域名 / 换隧道怎么办：改 B3 建新隧道 → 覆盖 tunnel-token.txt → 改 B7 的 hostname → 重启
+  token 泄露了怎么办：Zero Trust → Tunnels → 删掉这条隧道重建，旧的 token 立刻失效
+
+可选：对象存储
+--------------
+默认图片存在 data/ 里，面板一「重装」就清空。建议配 S3 兼容存储：
+  后台 → 设置 → 存储设置：服务商选 Other，开启路径样式，
+  填 Endpoint / Bucket / Region / AccessKey / SecretKey，测试连接后保存
+  桶策略要放开匿名读，否则图片 403：
+    Principal "*"，Action "s3:GetObject"，Resource "arn:aws:s3:::你的桶/*"
+  改完存储必须重启进程才生效（存储客户端在启动时构建，不热更新）
+
+备份 / 升级 / 回滚
+------------------
+  备份：把 ech0/data/ 整个目录拷走（ech0.db、ech0.db-wal、ech0.db-shm 都在里面）
+  升级：下载新版 linux 二进制，覆盖 ech0-bin，重启；升级前先备份 data
+  回滚：升级前留一份旧版改名 ech0-official，出事 mv ech0-official ech0-bin 再重启
+
+几个必看的坑
+------------
+  · 上传后文件是 644、没有执行位，启动脚本里已经 chmod +x，不用手动改
+  · ech0-amd64 必须是 LF 换行；本包里已经是，改它的时候别用记事本另存（会变 CRLF，
+    报 bad interpreter）。token 请只往 tunnel-token.txt 里粘，就不会碰到这个坑
+  · token 断成两行是最常见的失败原因：隧道起不来，tunnel.log 里报
+    "Provided Tunnel token is not valid" 之类。重新复制一次，确认单行
+  · B7 没配 Public Hostname 的话，隧道能连上但域名报 1033 / 404
+  · 本包是 amd64；ARM 机器要换 arm64 的 Ech0 和 cloudflared
+  · 首次启动自动创建 data/ 和 SQLite，不需要预先准备数据库
+  · 默认端口 6277，本包的启动脚本已改成 8080，记住是 8080 就行
+  · 属主 root 的 data/app.log 用 SFTP 读不到，看日志去面板控制台
+
+详细图文教程：博客《在雨云游戏云面板服部署 Ech0 教程》

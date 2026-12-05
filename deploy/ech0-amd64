@@ -1,0 +1,28 @@
+#!/bin/sh
+# Ech0 启动脚本（雨云面板服）
+# 用法：把 ech0-amd64、ech0-bin、cloudflared 放在同一目录，
+#       面板启动命令写：sh -c 'cd ech0 && chmod +x ech0-amd64 && exec ./ech0-amd64 serve'
+
+export ECH0_SERVER_PORT=8080
+export ECH0_STORAGE_DATA_ROOT=./data
+export ECH0_JWT_EXPIRES=604800
+export ECH0_JWT_REFRESH_EXPIRES=2592000
+
+chmod +x ./ech0-bin 2>/dev/null
+
+# Cloudflare Tunnel token 写在同目录的 tunnel-token.txt 里（一行，别带空格）
+# 文件为空或不存在，就不启动隧道，只跑 Ech0，走 NAT 端口映射也能用
+TUNNEL_TOKEN=""
+if [ -s ./tunnel-token.txt ]; then
+  TUNNEL_TOKEN="$(tr -d '\r\n' < ./tunnel-token.txt)"
+fi
+
+if [ -n "$TUNNEL_TOKEN" ]; then
+  chmod +x ./cloudflared 2>/dev/null
+  ( while true; do
+      ./cloudflared tunnel run --token "$TUNNEL_TOKEN" >> ./tunnel.log 2>&1
+      sleep 5
+    done ) &
+fi
+
+exec ./ech0-bin "$@"
