@@ -1,8 +1,8 @@
 name: 发布部署包
 
-# 打一个 bundle-v* 的 tag 即自动出包：
-#   git tag bundle-v1.0.0 && git push origin bundle-v1.0.0
-# 产物 ech0-rainyun.zip = 官方 Ech0 linux-amd64 二进制 + cloudflared + deploy/ 下的脚本与说明
+# 打 bundle-v* tag 自动出包：
+#   git tag bundle-v1.0.2 && git push origin bundle-v1.0.2
+# 优先用仓库源码构建 linux/amd64 二进制；构建失败则回退到上游官方二进制。
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "要发布的 tag（形如 bundle-v1.0.0，需已存在）"
+        description: "要发布的 tag（形如 bundle-v1.0.2，需已存在）"
         required: true
 
 permissions:
@@ -19,27 +19,41 @@ permissions:
 
 jobs:
   bundle:
-    name: 组装并发布 ech0-rainyun.zip
+    name: 构建并发布 ech0-rainyun.zip
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      ECH0_VERSION: v6.0.0
+      UPSTREAM_REPO: lin-snow/Ech0
+      UPSTREAM_TAG: v6.0.0
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: 取官方 Ech0 二进制
+      - name: 从源码构建（docker/build.Dockerfile）
+        id: build
+        run: |
+          set -uo pipefail
+          mkdir -p pkg/ech0
+          if docker build -f docker/build.Dockerfile -t ech0-build:ci . ; then
+            cid="$(docker create ech0-build:ci)"
+            docker cp "$cid:/app/ech0" pkg/ech0/ech0-bin
+            docker rm "$cid" >/dev/null
+            chmod 0755 pkg/ech0/ech0-bin
+            echo "source=built-from-fork" >> "$GITHUB_OUTPUT"
+            echo "构建成功：$(stat -c%s pkg/ech0/ech0-bin) bytes"
+          else
+            echo "::warning::源码构建失败，回退到上游官方二进制"
+            mkdir -p dl
+            gh release download "$UPSTREAM_TAG" --repo "$UPSTREAM_REPO" \
+              --pattern "ech0-linux-amd64.tar.gz" --dir dl
+            tar -xzf dl/ech0-linux-amd64.tar.gz -C dl
+            bin="$(find dl -maxdepth 2 -type f -name 'ech0-linux-amd64' | head -n1)"
+            test -n "$bin"
+            install -m 0755 "$bin" pkg/ech0/ech0-bin
+            echo "source=upstream-fallback" >> "$GITHUB_OUTPUT"
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          mkdir -p pkg/ech0 dl
-          gh release download "$ECH0_VERSION" --repo lin-snow/Ech0 \
-            --pattern "ech0-linux-amd64.tar.gz" --dir dl
-          tar -xzf dl/ech0-linux-amd64.tar.gz -C dl
-          bin="$(find dl -maxdepth 2 -type f -name 'ech0-linux-amd64' | head -n1)"
-          test -n "$bin"
-          install -m 0755 "$bin" pkg/ech0/ech0-bin
 
       - name: 取 cloudflared
         run: |
@@ -62,12 +76,21 @@ jobs:
       - name: 发布 Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_SOURCE: ${{ steps.build.outputs.source }}
         run: |
           set -euo pipefail
+          {
+            cat deploy/RELEASE-NOTES.md
+            echo
+            echo "---"
+            echo "- 二进制来源：${BUILD_SOURCE}"
+            echo "- 构建提交：${GITHUB_SHA}"
+          } > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" ech0-rainyun.zip --clobber
+            gh release edit "$TAG" --notes-file notes.md
           else
             gh release create "$TAG" ech0-rainyun.zip \
               --title "部署包 $TAG" \
-              --notes-file deploy/RELEASE-NOTES.md
+              --notes-file notes.md
           fi

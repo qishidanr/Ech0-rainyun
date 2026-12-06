@@ -1,4 +1,4 @@
-# 部署包 bundle-v1.0.0
+# 部署包
 
 雨云游戏云面板服（无公网 IP / 无 SSH）一键部署包。
 
@@ -6,7 +6,7 @@
 
 ```
 ech0/
-├── ech0-bin          官方 Ech0 v6.0.0（linux amd64，未修改）
+├── ech0-bin          由本仓库源码构建的 Ech0（linux amd64）
 ├── cloudflared       Cloudflare Tunnel 客户端（linux amd64）
 ├── ech0-amd64        启动脚本：环境变量 + 隧道常驻 + token 读取
 ├── tunnel-token.txt  空文件，走 Tunnel 时把 token 粘进去
@@ -29,6 +29,6 @@ ech0/
 ## 说明
 
 - 包里没有任何账号、密钥、数据库、日志或图片，首次启动即全新站点
-- Ech0 为 AGPL-3.0（源码见 [lin-snow/Ech0](https://github.com/lin-snow/Ech0)，本仓库 `v6.0.0` 源码一致）
-- cloudflared 为 Apache-2.0
+- 二进制由本仓库源码构建，含两处前端改动（登录态持久化到 localStorage、标签上限 3 → 999）；构建失败时会回退到上游官方二进制，具体来源写在本次 Release 说明末尾
+- Ech0 为 AGPL-3.0，源码即本仓库；cloudflared 为 Apache-2.0
 - `deploy/` 下的启动脚本与文档为 MIT

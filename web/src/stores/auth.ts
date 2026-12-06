@@ -6,18 +6,27 @@ import { defineStore } from 'pinia'
 import { ofetch } from 'ofetch'
 import { getApiUrl, isStaticMode } from '@/service/request/shared'
 
+const STORAGE_KEY = 'ech0_access_token'
+
 export const useAuthStore = defineStore('authStore', () => {
-  const accessToken = ref('')
+  const accessToken = ref(
+    typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) || '' : '',
+  )
   const authHeader = computed(() => (accessToken.value ? `Bearer ${accessToken.value}` : ''))
 
   let refreshPromise: Promise<boolean> | null = null
 
   function setToken(token: string) {
     accessToken.value = token || ''
+    if (typeof localStorage !== 'undefined') {
+      if (token) localStorage.setItem(STORAGE_KEY, token)
+      else localStorage.removeItem(STORAGE_KEY)
+    }
   }
 
   function clearToken() {
     accessToken.value = ''
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEY)
   }
 
   async function silentRefresh(): Promise<boolean> {

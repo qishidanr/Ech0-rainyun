@@ -255,11 +255,11 @@ const handleExitUpdateMode = () => {
   editorStore.handleExitUpdateMode()
 }
 
-const MAX_TAGS = 3
+const MAX_TAGS = 999
 
 const tagTriggerTooltip = computed(() =>
   tagToAdd.value.length > 0
-    ? `${t('editor.tagPickerTooltip')} · ${tagToAdd.value.length}/${MAX_TAGS}`
+    ? `${t('editor.tagPickerTooltip')} · ${tagToAdd.value.length}`
     : t('editor.tagPickerTooltip'),
 )
 

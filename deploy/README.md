@@ -4,7 +4,7 @@
 
 ## 为什么它在一个 fork 里
 
-本仓库是 [lin-snow/Ech0](https://github.com/lin-snow/Ech0) 的 fork，源码一行未改（AGPL-3.0）；`deploy/` 是新增的部署层，用来解决面板服的三个具体问题：
+本仓库是 [lin-snow/Ech0](https://github.com/lin-snow/Ech0) 的 fork（AGPL-3.0），源码只改了两处前端（登录态持久化、标签上限，见根 README）；`deploy/` 是新增的部署层，用来解决面板服的三个具体问题：
 
 1. 面板启动命令只能写一行 → 把环境变量、隧道守护全塞进 `ech0-amd64`
 2. 云服务商不允许入站端口 / NAT 会老化 → 用 Cloudflare Tunnel 主动外连
