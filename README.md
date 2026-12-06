@@ -1,8 +1,8 @@
-# Ech0 · 雨云游戏云面板服部署包
+﻿# Ech0 · 雨云游戏云面板服部署包
 
 把 [Ech0](https://github.com/lin-snow/Ech0)（自托管个人动态 / 朋友圈）塞进「只有网页面板、没有公网 IP、没有 SSH」的游戏云实例里跑起来。
 
-本仓库是上游 Ech0 的 fork（AGPL-3.0），源码基本保持原样，额外加了两样东西——**一套面板服部署层**（`deploy/`）和**两处前端改动**。
+本仓库是上游 Ech0 的 fork（AGPL-3.0）。发布包里的 `ech0-bin` 就是**上游官方 v6.0.0 原版二进制**，一个字节没改；仓库里额外放了面板服部署层（`deploy/`），以及两处可选的前端改动（只在你自行构建时生效）。
 
 ## 下载
 
@@ -12,7 +12,7 @@
 
 ```text
 ech0/
-├── ech0-bin          由本仓库源码构建的 linux amd64 二进制
+├── ech0-bin          上游官方 Ech0 v6.0.0（linux amd64，未修改）
 ├── cloudflared       Cloudflare Tunnel 客户端（走 Tunnel 才用）
 ├── ech0-amd64        启动脚本（环境变量 + 隧道守护 + token 读取）
 ├── tunnel-token.txt  空文件，走 Tunnel 时把 token 粘进来
@@ -40,7 +40,7 @@ ech0/
 
 ## 与上游的差异
 
-只有两处前端改动，其余文件与上游完全一致。
+源码里只有两处前端改动，其余与上游完全一致。**注意：发布包里的 `ech0-bin` 用的是上游官方原版，这两处改动不会随包生效**——要用就得自己从本仓库源码构建。
 
 **1. 登录态持久化** — `web/src/stores/auth.ts`
 
@@ -54,13 +54,13 @@ access token 原本只存在内存里，刷新页面就丢；这里落到 `local
 
 ## 自己出包
 
-打一个 `bundle-v*` tag 即可，GitHub Actions 会用 `docker/build.Dockerfile` 从本仓库源码构建 linux/amd64 二进制，拼成 `ech0-rainyun.zip` 并发布 Release：
+打一个 `bundle-v*` tag 即可，GitHub Actions 会下载上游官方 v6.0.0 二进制、配上 `deploy/` 里的文件，拼成 `ech0-rainyun.zip` 并发布 Release：
 
 ```bash
 git tag bundle-v1.0.1 && git push origin bundle-v1.0.1
 ```
 
-构建失败时会自动回退到 [上游 Release](https://github.com/lin-snow/Ech0/releases) 的官方二进制，保证包始终可用。
+想让自己那两处改动进包，就把 workflow 里「取上游官方 Ech0 二进制」那一步换回 `docker build -f docker/build.Dockerfile` 从源码构建（提交 `d36abf9` 就是这么做的）。
 
 ## 许可
 
