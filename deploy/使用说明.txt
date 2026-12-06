@@ -51,6 +51,14 @@
   B10. 验证：SFTP 打开 ech0/tunnel.log，出现 Registered tunnel connection 就成了
        浏览器开 https://ech0.你的域名，直接进建号页面
 
+  隧道老是 timeout / 反复重连怎么办
+  ------------------------------------
+  现象：tunnel.log 里刷 `no recent network activity`、`failed to dial to edge with quic`、
+  `Application error 0x0 (remote)`，发帖或上传偶尔失败，但网页能打开。
+  这不是 token 或 ingress 配错，通常是本地出口对 UDP/7844（QUIC）不友好。
+  本包默认已经用 HTTP/2 传输（脚本里 TUNNEL_PROTOCOL="http2"），一般不会再抖；
+  想验证是不是 QUIC 的锅：把 TUNNEL_PROTOCOL 改成 quic 重启，对比日志即可。
+  确认是 QUIC 问题就保持 http2；只有 HTTP/2 也慢时才需要查出口网络/MTU/NAT。
   换域名 / 换隧道怎么办：改 B3 建新隧道 → 覆盖 tunnel-token.txt → 改 B7 的 hostname → 重启
   token 泄露了怎么办：Zero Trust → Tunnels → 删掉这条隧道重建，旧的 token 立刻失效
 

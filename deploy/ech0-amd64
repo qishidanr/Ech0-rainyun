@@ -17,10 +17,14 @@ if [ -s ./tunnel-token.txt ]; then
   TUNNEL_TOKEN="$(tr -d '\r\n' < ./tunnel-token.txt)"
 fi
 
+# 隧道传输协议：http2 更稳（UDP/QUIC 被限速或 NAT 会话老化时会反复 timeout）；
+# 想用 QUIC 就改成 quic，留空则由 cloudflared 自己决定（默认 quic）
+TUNNEL_PROTOCOL="http2"
+
 if [ -n "$TUNNEL_TOKEN" ]; then
   chmod +x ./cloudflared 2>/dev/null
   ( while true; do
-      ./cloudflared tunnel run --token "$TUNNEL_TOKEN" >> ./tunnel.log 2>&1
+      TUNNEL_TRANSPORT_PROTOCOL="$TUNNEL_PROTOCOL" ./cloudflared tunnel run --token "$TUNNEL_TOKEN" >> ./tunnel.log 2>&1
       sleep 5
     done ) &
 fi
