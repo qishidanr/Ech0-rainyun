@@ -3,7 +3,7 @@
 
 包里有什么
 ----------
-  ech0-bin          Ech0 主程序（上游官方 v6.0.0，linux amd64，未修改）
+  ech0-bin          Ech0 主程序，linux amd64，由本仓库源码构建
   cloudflared       Cloudflare Tunnel 客户端（走 NAT 端口映射的话用不到，可以删）
   ech0-amd64        启动脚本（环境变量、隧道常驻都在这里，别用记事本改它）
   tunnel-token.txt  空文件，要走 Cloudflare Tunnel 才往里面粘 token

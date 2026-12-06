@@ -1,8 +1,8 @@
 name: 发布部署包
 
 # 打 bundle-v* tag 自动出包：
-#   git tag bundle-v1.0.3 && git push origin bundle-v1.0.3
-# ech0-bin 直接用上游官方 v6.0.0 原版二进制，不做任何改动。
+#   git tag bundle-v1.0.0 && git push origin bundle-v1.0.0
+# ech0-bin 从本仓库源码构建（含两处前端改动）；构建失败才回退到上游官方二进制。
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "要发布的 tag（形如 bundle-v1.0.3，需已存在）"
+        description: "要发布的 tag（形如 bundle-v1.0.0，需已存在）"
         required: true
 
 permissions:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   bundle:
-    name: 组装并发布 ech0-rainyun.zip
+    name: 构建并发布 ech0-rainyun.zip
     runs-on: ubuntu-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -29,18 +29,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: 取上游官方 Ech0 二进制
+      - name: 从仓库源码构建 ech0-bin
+        id: build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p pkg/ech0 dl
-          gh release download "$UPSTREAM_TAG" --repo "$UPSTREAM_REPO" \
-            --pattern "ech0-linux-amd64.tar.gz" --dir dl
-          tar -xzf dl/ech0-linux-amd64.tar.gz -C dl
-          bin="$(find dl -maxdepth 2 -type f -name 'ech0-linux-amd64' | head -n1)"
-          test -n "$bin"
-          install -m 0755 "$bin" pkg/ech0/ech0-bin
+          if docker build -f docker/build.Dockerfile -t ech0-build:ci . ; then
+            cid="$(docker create ech0-build:ci)"
+            docker cp "$cid:/app/ech0" pkg/ech0/ech0-bin
+            docker rm "$cid" >/dev/null
+            chmod 0755 pkg/ech0/ech0-bin
+            echo "source=built-from-fork" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::源码构建失败，回退到上游官方二进制"
+            gh release download "$UPSTREAM_TAG" --repo "$UPSTREAM_REPO" \
+              --pattern "ech0-linux-amd64.tar.gz" --dir dl
+            tar -xzf dl/ech0-linux-amd64.tar.gz -C dl
+            bin="$(find dl -maxdepth 2 -type f -name 'ech0-linux-amd64' | head -n1)"
+            test -n "$bin"
+            install -m 0755 "$bin" pkg/ech0/ech0-bin
+            echo "source=upstream-fallback" >> "$GITHUB_OUTPUT"
+          fi
           echo "ech0-bin: $(stat -c%s pkg/ech0/ech0-bin) bytes"
 
       - name: 取 cloudflared
@@ -64,13 +75,14 @@ jobs:
       - name: 发布 Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUILD_SOURCE: ${{ steps.build.outputs.source }}
         run: |
           set -euo pipefail
           {
             cat deploy/RELEASE-NOTES.md
             echo
             echo "---"
-            echo "- ech0-bin 来源：上游 ${UPSTREAM_REPO} ${UPSTREAM_TAG} 官方二进制（未修改）"
+            echo "- 二进制来源：${BUILD_SOURCE}"
             echo "- 构建提交：${GITHUB_SHA}"
           } > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
