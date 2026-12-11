@@ -2,7 +2,7 @@
 
 把 [Ech0](https://github.com/lin-snow/Ech0)（自托管个人动态 / 朋友圈）塞进「只有网页面板、没有公网 IP、没有 SSH」的游戏云实例里跑起来。
 
-本仓库是上游 Ech0 的 fork（AGPL-3.0）。发布包里的 `ech0-bin` **由本仓库源码构建**，含两处前端改动；另外还有一套面板服部署层（`deploy/`）。
+本仓库是上游 Ech0 的 fork（AGPL-3.0）。发布包里的 `ech0-bin` **由本仓库源码构建**，含一处前端改动；另外还有一套面板服部署层（`deploy/`）。
 
 ## 下载
 
@@ -40,13 +40,11 @@ ech0/
 
 ## 与上游的差异
 
-只有两处前端改动，其余与上游完全一致，两处都已经进入发布包。
+只有一处前端改动，其余与上游完全一致，已经进入发布包。
 
-**1. 登录态持久化** — `web/src/stores/auth.ts`
+> 登录态没有改动：access token 只在内存，刷新靠 HttpOnly 的 refresh cookie 静默续期。早期版本曾把令牌落进 localStorage 并把有效期拉到 7 天，那是安全回退，已回退。
 
-access token 原本只存在内存里，刷新页面就丢；这里落到 `localStorage`（键名 `ech0_access_token`），刷新后自动恢复，配合 refresh cookie 静默续期。
-
-**2. 标签数量上限** — `web/src/views/home/modules/TheEditor/TheEditorButtons.vue`
+**标签数量上限** — `web/src/views/home/modules/TheEditor/TheEditorButtons.vue`
 
 `MAX_TAGS` 从 `3` 改成 `999`，工具提示不再显示 `x/3`。
 
@@ -64,7 +62,7 @@ git tag bundle-v1.0.1 && git push origin bundle-v1.0.1
 
 ## 许可
 
-- 仓库主体（Ech0 源码及本仓库的两处改动）：**AGPL-3.0**，见 [LICENSE](LICENSE)，版权归上游作者 lin-snow 及贡献者
+- 仓库主体（Ech0 源码及本仓库的那处改动）：**AGPL-3.0**，见 [LICENSE](LICENSE)，版权归上游作者 lin-snow 及贡献者
 - `deploy/` 目录（启动脚本与文档）：**MIT**，见 [deploy/LICENSE](deploy/LICENSE)
 
 AGPL 是 fork 继承来的，不能改。你把打包好的二进制再分发出去时，请保留许可证并指回本仓库源码。

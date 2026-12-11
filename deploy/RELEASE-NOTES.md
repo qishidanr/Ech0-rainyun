@@ -29,7 +29,7 @@ ech0/
 ## 说明
 
 - 包里没有任何账号、密钥、数据库、日志或图片，首次启动即全新站点
-- ech0-bin 由本仓库源码构建，含两处前端改动：登录态持久化到 localStorage、标签上限 3 → 999
+- ech0-bin 由本仓库源码构建，含一处前端改动：标签上限 3 → 999；登录态保持上游设计（access token 只在内存，靠 HttpOnly refresh cookie 续期）
 - Ech0 为 AGPL-3.0，源码即本仓库；cloudflared 为 Apache-2.0
 - 隧道默认走 HTTP/2（脚本里 `TUNNEL_PROTOCOL="http2"`）：QUIC/UDP 被限速时不会再反复 timeout，想切回 QUIC 改这一个变量即可
 - `deploy/` 下的启动脚本与文档为 MIT
